@@ -162,7 +162,7 @@ const List<_DocSection> _faqZh = <_DocSection>[
 const List<_DocSection> _privacyEn = <_DocSection>[
   _DocSection(
     'Overview',
-    'SweepBox is an open-source, offline photo organizer. It does not operate a server and does not collect personal information.',
+    'SweepBox is a source-available, offline photo organizer. It does not operate a server and does not collect personal information.',
   ),
   _DocSection(
     'Photos and media access',
@@ -181,7 +181,7 @@ const List<_DocSection> _privacyEn = <_DocSection>[
 const List<_DocSection> _privacyZh = <_DocSection>[
   _DocSection(
     '概述',
-    'SweepBox 是一个开源的离线照片整理工具。它不运营服务器，也不会收集个人信息。',
+    'SweepBox 是一个源码可用（source-available）的离线照片整理工具。它不运营服务器，也不会收集个人信息。',
   ),
   _DocSection(
     '照片与媒体权限',
@@ -199,8 +199,8 @@ const List<_DocSection> _privacyZh = <_DocSection>[
 
 const List<_DocSection> _termsEn = <_DocSection>[
   _DocSection(
-    'Open-source project',
-    'SweepBox is an independent open-source project released under the MIT License. It is not affiliated with, endorsed by, or connected to any third-party commercial photo organizer. Third-party product names and marks belong to their respective owners.',
+    'Source-available project',
+    'SweepBox is an independent source-available project released under the MIT + No Capture License (MITNC-1.1), not an OSI open-source license. It is not affiliated with, endorsed by, or connected to any third-party commercial photo organizer. Third-party product names and marks belong to their respective owners.',
   ),
   _DocSection(
     'Media operations',
@@ -218,8 +218,8 @@ const List<_DocSection> _termsEn = <_DocSection>[
 
 const List<_DocSection> _termsZh = <_DocSection>[
   _DocSection(
-    '开源项目',
-    'SweepBox 是一个独立的开源项目，使用 MIT 许可证发布。它与任何第三方商业照片整理应用均无关联，也不受其认可。第三方产品名称及标识归各自权利人所有。',
+    '源码可用项目',
+    'SweepBox 是一个独立的源码可用项目，使用 MIT + No Capture License（MITNC-1.1）发布，而不是 OSI 开源许可证。它与任何第三方商业照片整理应用均无关联，也不受其认可。第三方产品名称及标识归各自权利人所有。',
   ),
   _DocSection(
     '媒体操作',

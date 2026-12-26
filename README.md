@@ -1,10 +1,12 @@
 # SweepBox
 
-An open-source, offline photo organizer for Android, built with Flutter.
+[![License: MITNC-1.1](https://img.shields.io/badge/License-MITNC--1.1-red.svg)](https://github.com/the-shop/mitnc)
 
-SweepBox 是一个开源、离线的 Android 照片整理工具：打开本机相册后，用「左右滑动浏览、上滑移入回收站、下滑收藏、点击相册分类」的方式整理照片与视频，支持待处理更改、撤销、相册管理、回收站、收藏、智能视图和引导页。
+A source-available, offline photo organizer for Android, built with Flutter.
 
-> SweepBox is an independent open-source project. It is not affiliated with, endorsed by, or connected to any third-party commercial photo organizer. Third-party product names and marks belong to their respective owners.
+SweepBox 是一个源码可用（source-available）的离线 Android 照片整理工具：打开本机相册后，用「左右滑动浏览、上滑移入回收站、下滑收藏、点击相册分类」的方式整理照片与视频，支持待处理更改、撤销、相册管理、回收站、收藏、智能视图和引导页。
+
+> SweepBox is an independent source-available project. It is not affiliated with, endorsed by, or connected to any third-party commercial photo organizer. Third-party product names and marks belong to their respective owners.
 
 ## 功能
 
@@ -166,6 +168,6 @@ flutter test      # 32 tests passed
 
 ## License
 
-本项目使用 [MIT License](LICENSE) 开源。
+本项目使用 **MIT + No Capture License (MITNC-1.1)**，许可证全文见 [LICENSE](LICENSE)。该许可证属于源码可用（source-available），**不是 OSI 开源许可证**；除许可证定义的 Excluded Party 外，允许商业使用、修改和再分发。许可证文本来自 [the-shop/mitnc](https://github.com/the-shop/mitnc)。
 
 Copyright (c) 2026 SweepBox contributors.
