@@ -55,4 +55,16 @@ void main() {
     ]);
     expect(hashes, <int>[-1]);
   });
+
+  test('async grouping runs in an isolate and keeps the same result', () async {
+    final groups = await groupDuplicateHashesAsync(
+      <String>['a', 'b', 'c', 'd'],
+      <String, int>{'a': 0, 'b': 1, 'c': 0xFF, 'd': 0xFE},
+      threshold: 3,
+    );
+    expect(groups, <List<String>>[
+      <String>['a', 'b'],
+      <String>['c', 'd'],
+    ]);
+  });
 }

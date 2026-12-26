@@ -1,7 +1,7 @@
 name: sweepbox
 description: "An open-source, offline photo organizer built with Flutter."
 publish_to: 'none'
-version: 1.0.3+2004
+version: 1.0.4+2005
 
 environment:
   sdk: ^3.5.4

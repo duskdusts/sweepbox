@@ -53,6 +53,31 @@ Future<List<int>> computeDHashBatchAsync(List<Uint8List> encodedImages) {
   return compute(computeDHashBatch, encodedImages);
 }
 
+List<List<String>> _groupDuplicateHashesIsolate(Map<String, Object?> args) {
+  return groupDuplicateHashes(
+    (args['orderedIds'] as List).cast<String>(),
+    (args['hashes'] as Map).cast<String, int>(),
+    threshold: args['threshold'] as int? ?? 9,
+  );
+}
+
+/// Runs the clustering step in a background isolate so a large library never
+/// blocks the UI isolate while the final groups are being computed.
+Future<List<List<String>>> groupDuplicateHashesAsync(
+  List<String> orderedIds,
+  Map<String, int> hashes, {
+  int threshold = 9,
+}) {
+  return compute(
+    _groupDuplicateHashesIsolate,
+    <String, Object?>{
+      'orderedIds': orderedIds,
+      'hashes': hashes,
+      'threshold': threshold,
+    },
+  );
+}
+
 int hammingDistance(int a, int b) {
   var value = a ^ b;
   var count = 0;
@@ -82,6 +107,12 @@ List<List<String>> groupDuplicateHashes(
   Map<String, int> hashes, {
   int threshold = 9,
 }) {
+  final order = <String, int>{};
+  for (var i = 0; i < orderedIds.length; i++) {
+    order.putIfAbsent(orderedIds[i], () => i);
+  }
+  int orderOf(String id) => order[id] ?? orderedIds.length;
+
   final valid = <String, int>{};
   for (final id in orderedIds) {
     final hash = hashes[id];
@@ -112,8 +143,8 @@ List<List<String>> groupDuplicateHashes(
   int orderOfGroup(List<String> group) {
     var best = orderedIds.length;
     for (final id in group) {
-      final index = orderedIds.indexOf(id);
-      if (index >= 0 && index < best) best = index;
+      final index = orderOf(id);
+      if (index < best) best = index;
     }
     return best;
   }
@@ -125,7 +156,7 @@ List<List<String>> groupDuplicateHashes(
   });
   for (final group in groups) {
     group.sort(
-      (a, b) => orderedIds.indexOf(a).compareTo(orderedIds.indexOf(b)),
+      (a, b) => orderOf(a).compareTo(orderOf(b)),
     );
   }
   return groups;

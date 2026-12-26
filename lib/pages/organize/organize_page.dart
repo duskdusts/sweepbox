@@ -209,30 +209,35 @@ class _OrganizePageState extends State<OrganizePage> {
       );
     }
     if (app.currentTask == OrganizeTask.duplicates && app.scanningDuplicates) {
-      final percent = (app.duplicateProgress * 100).round().clamp(0, 100);
       return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            const SizedBox(
-              width: 34,
-              height: 34,
-              child: CircularProgressIndicator(strokeWidth: 2.6),
-            ),
-            const SizedBox(height: 22),
-            Text(
-              l.tr('organizeScanningTitle'),
-              style: AppText.pageTitle.copyWith(fontSize: 22),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              l.tr(
-                'organizeScanProgress',
-                <String, Object?>{'percent': '$percent'},
-              ),
-              style: AppText.caption,
-            ),
-          ],
+        child: ValueListenableBuilder<double>(
+          valueListenable: app.duplicateProgressListenable,
+          builder: (context, progress, _) {
+            final percent = (progress * 100).round().clamp(0, 100);
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                const SizedBox(
+                  width: 34,
+                  height: 34,
+                  child: CircularProgressIndicator(strokeWidth: 2.6),
+                ),
+                const SizedBox(height: 22),
+                Text(
+                  l.tr('organizeScanningTitle'),
+                  style: AppText.pageTitle.copyWith(fontSize: 22),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  l.tr(
+                    'organizeScanProgress',
+                    <String, Object?>{'percent': '$percent'},
+                  ),
+                  style: AppText.caption,
+                ),
+              ],
+            );
+          },
         ),
       );
     }
@@ -441,8 +446,7 @@ class _AssetMeta extends StatelessWidget {
         final date = formatShortDate(asset.createdAt, zh: l.isChinese);
         final parts = <String>[
           if (size.isNotEmpty) size,
-          if (asset.isVideo)
-            formatDuration(asset.duration),
+          if (asset.isVideo) formatDuration(asset.duration),
           date,
         ];
         return Text(

@@ -1,6 +1,10 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:sweepbox/models.dart';
 import 'package:sweepbox/services/gallery_service.dart';
+import 'package:sweepbox/state/app_controller.dart';
 
 import 'support/fakes.dart';
 
@@ -337,4 +341,81 @@ void main() {
     expect(gallery.loadCount, greaterThan(loadsBefore));
     expect(controller.assetCount, 6);
   });
+
+  test('duplicate scan hashes images in batches and reuses its cache',
+      () async {
+    final thumbnail = _duplicateTestThumbnail();
+    final gallery = FakeGalleryService(assets: sampleLibrary())
+      ..thumbnails['a1'] = thumbnail
+      ..thumbnails['a2'] = thumbnail
+      ..thumbnails['a5'] = thumbnail;
+    final controller = await buildController(gallery: gallery);
+
+    controller.setTask(OrganizeTask.duplicates);
+    await _waitForDuplicateScan(controller);
+    expect(
+      controller.queue.map((asset) => asset.id).toList(),
+      <String>['a1', 'a2', 'a5'],
+    );
+    expect(gallery.thumbnailRequests.keys.toSet(), <String>{'a1', 'a2', 'a5'});
+    expect(gallery.thumbnailRequests['a4'], isNull);
+
+    // Leaving and re-entering the view must not rescan when nothing changed.
+    controller.setTask(OrganizeTask.unsorted);
+    controller.setTask(OrganizeTask.duplicates);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(_thumbnailRequestCount(gallery), 3);
+
+    // A library refresh marks the view dirty, but existing hashes are reused.
+    await controller.loadLibrary();
+    controller.setTask(OrganizeTask.unsorted);
+    controller.setTask(OrganizeTask.duplicates);
+    await _waitForDuplicateScan(controller);
+    expect(_thumbnailRequestCount(gallery), 3);
+  });
+
+  test('an empty duplicate result is not rescanned on every view entry',
+      () async {
+    final gallery = FakeGalleryService(assets: sampleLibrary());
+    final controller = await buildController(gallery: gallery);
+
+    controller.setTask(OrganizeTask.duplicates);
+    await _waitForDuplicateScan(controller);
+    expect(controller.queue, isEmpty);
+    expect(_thumbnailRequestCount(gallery), 3);
+
+    controller.setTask(OrganizeTask.unsorted);
+    controller.setTask(OrganizeTask.duplicates);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(_thumbnailRequestCount(gallery), 3);
+  });
+}
+
+int _thumbnailRequestCount(FakeGalleryService gallery) {
+  return gallery.thumbnailRequests.values
+      .fold<int>(0, (sum, count) => sum + count);
+}
+
+Future<void> _waitForDuplicateScan(AppController controller) async {
+  for (var i = 0; i < 1000; i++) {
+    if (!controller.scanningDuplicates) return;
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+  }
+  fail('duplicate scan did not finish');
+}
+
+Uint8List _duplicateTestThumbnail() {
+  final image = img.Image(width: 32, height: 32);
+  for (var y = 0; y < image.height; y++) {
+    for (var x = 0; x < image.width; x++) {
+      image.setPixelRgb(
+        x,
+        y,
+        (x * 8) % 256,
+        (y * 8) % 256,
+        ((x + y) * 4) % 256,
+      );
+    }
+  }
+  return Uint8List.fromList(img.encodePng(image));
 }

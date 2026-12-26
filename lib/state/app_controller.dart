@@ -30,7 +30,8 @@ class AppController extends ChangeNotifier {
   static const int _maxUndo = 50;
   static const Duration _recentWindow = Duration(days: 30);
   static const int _longVideoSeconds = 60;
-  static const int _duplicateBatchSize = 24;
+  static const int _duplicateHashBatchSize = 256;
+  static const int _duplicateThumbnailConcurrency = 8;
 
   bool _initialized = false;
   bool _loadingLibrary = false;
@@ -44,6 +45,8 @@ class AppController extends ChangeNotifier {
   String _languagePreference = 'system';
   final ValueNotifier<String> languagePreferenceNotifier =
       ValueNotifier<String>('system');
+  final ValueNotifier<double> duplicateProgressNotifier =
+      ValueNotifier<double>(0);
 
   List<GalleryAsset> _assets = <GalleryAsset>[];
   Map<String, GalleryAsset> _assetById = <String, GalleryAsset>{};
@@ -56,6 +59,7 @@ class AppController extends ChangeNotifier {
   final Set<String> _pendingDeleteSet = <String>{};
   final List<UndoEntry> _undoStack = <UndoEntry>[];
   final Map<String, int?> _sizeCache = <String, int?>{};
+  final Map<String, int> _duplicateHashCache = <String, int>{};
 
   OrganizeTask _task = OrganizeTask.unsorted;
   DateTime? _taskMonth;
@@ -69,6 +73,7 @@ class AppController extends ChangeNotifier {
   bool _scanningDuplicates = false;
   double _duplicateProgress = 0;
   bool _duplicatesDirty = true;
+  bool _duplicatesScanned = false;
   List<List<String>> _duplicateGroups = <List<String>>[];
   int _duplicateGeneration = 0;
 
@@ -114,8 +119,7 @@ class AppController extends ChangeNotifier {
   List<GalleryAsset> get favoriteAssets {
     return _assets
         .where(
-          (asset) =>
-              isFavorite(asset) && !_pendingDeleteSet.contains(asset.id),
+          (asset) => isFavorite(asset) && !_pendingDeleteSet.contains(asset.id),
         )
         .toList(growable: false);
   }
@@ -141,6 +145,8 @@ class AppController extends ChangeNotifier {
   String? get taskFolderPath => _taskFolderPath;
   bool get scanningDuplicates => _scanningDuplicates;
   double get duplicateProgress => _duplicateProgress;
+  ValueListenable<double> get duplicateProgressListenable =>
+      duplicateProgressNotifier;
 
   int get currentIndex {
     final length = queue.length;
@@ -209,9 +215,8 @@ class AppController extends ChangeNotifier {
   List<GalleryAsset> assetsForAlbum(String albumId) {
     final album = albumById(albumId);
     if (album == null) return const <GalleryAsset>[];
-    final result = _assets
-        .where((asset) => albumIdOfAsset(asset) == albumId)
-        .toList();
+    final result =
+        _assets.where((asset) => albumIdOfAsset(asset) == albumId).toList();
     switch (album.sort) {
       case AlbumSort.newest:
         result.sort((a, b) => b.createdAt.compareTo(a.createdAt));
@@ -412,6 +417,8 @@ class AppController extends ChangeNotifier {
     _sizeCache.clear();
     _duplicateGroups = <List<String>>[];
     _duplicatesDirty = true;
+    _duplicatesScanned = false;
+    _setDuplicateProgress(0);
     _task = OrganizeTask.unsorted;
     _taskMonth = null;
     _taskFolderPath = null;
@@ -437,6 +444,7 @@ class AppController extends ChangeNotifier {
       };
       _reconcileAfterLoad();
       _duplicatesDirty = true;
+      _duplicatesScanned = false;
     } catch (error) {
       _lastError = error.toString();
     } finally {
@@ -475,6 +483,7 @@ class AppController extends ChangeNotifier {
       }
     }
     _sizeCache.removeWhere((id, _) => !assetIds.contains(id));
+    _duplicateHashCache.removeWhere((id, _) => !assetIds.contains(id));
     _markQueueDirty();
   }
 
@@ -490,7 +499,8 @@ class AppController extends ChangeNotifier {
     _index = 0;
     _markQueueDirty();
     notifyListeners();
-    if (task == OrganizeTask.duplicates && (_duplicatesDirty || _duplicateGroups.isEmpty)) {
+    if (task == OrganizeTask.duplicates &&
+        (_duplicatesDirty || !_duplicatesScanned)) {
       unawaited(_scanDuplicates());
     }
   }
@@ -519,52 +529,88 @@ class AppController extends ChangeNotifier {
     }
   }
 
+  void _setDuplicateProgress(double value) {
+    _duplicateProgress = value.clamp(0.0, 1.0).toDouble();
+    duplicateProgressNotifier.value = _duplicateProgress;
+  }
+
   Future<void> _scanDuplicates() async {
     if (_scanningDuplicates) return;
     final generation = ++_duplicateGeneration;
     _scanningDuplicates = true;
-    _duplicateProgress = 0;
     _duplicateGroups = <List<String>>[];
+    _setDuplicateProgress(0);
     _markQueueDirty();
     notifyListeners();
 
-    final candidates = List<GalleryAsset>.from(unsortedAssets);
+    // Video thumbnail extraction is much slower and has its own smart view;
+    // this task is specifically for similar photos.
+    final candidates =
+        unsortedAssets.where((asset) => asset.isImage).toList(growable: false);
     final hashes = <String, int>{};
+    final pending = <GalleryAsset>[];
+    for (final asset in candidates) {
+      final cached = _duplicateHashCache[asset.id];
+      if (cached != null) {
+        hashes[asset.id] = cached;
+      } else {
+        pending.add(asset);
+      }
+    }
     var processed = 0;
     try {
-      for (var start = 0; start < candidates.length; start += _duplicateBatchSize) {
-        final batch = candidates.sublist(
+      for (var start = 0;
+          start < pending.length;
+          start += _duplicateHashBatchSize) {
+        final batch = pending.sublist(
           start,
-          math.min(start + _duplicateBatchSize, candidates.length),
-        );
-        final bytes = await Future.wait(
-          batch.map((asset) => gallery.thumbnailBytes(asset, size: 64)),
+          math.min(start + _duplicateHashBatchSize, pending.length),
         );
         final validBytes = <Uint8List>[];
         final validIds = <String>[];
-        for (var i = 0; i < batch.length; i++) {
-          final data = bytes[i];
-          if (data != null && data.isNotEmpty) {
-            validBytes.add(data);
-            validIds.add(batch[i].id);
+        for (var sub = 0;
+            sub < batch.length;
+            sub += _duplicateThumbnailConcurrency) {
+          final chunk = batch.sublist(
+            sub,
+            math.min(
+              sub + _duplicateThumbnailConcurrency,
+              batch.length,
+            ),
+          );
+          final bytes = await Future.wait(
+            chunk.map((asset) => gallery.thumbnailBytes(asset, size: 64)),
+          );
+          for (var i = 0; i < chunk.length; i++) {
+            final data = bytes[i];
+            if (data != null && data.isNotEmpty) {
+              validBytes.add(data);
+              validIds.add(chunk[i].id);
+            }
+          }
+          processed += chunk.length;
+          if (generation == _duplicateGeneration) {
+            _setDuplicateProgress(
+              pending.isEmpty ? 0.95 : 0.9 * processed / pending.length,
+            );
           }
         }
         if (validBytes.isNotEmpty) {
           final batchHashes = await computeDHashBatchAsync(validBytes);
           for (var i = 0; i < validIds.length && i < batchHashes.length; i++) {
-            hashes[validIds[i]] = batchHashes[i];
+            final id = validIds[i];
+            final hash = batchHashes[i];
+            hashes[id] = hash;
+            _duplicateHashCache[id] = hash;
           }
         }
-        processed += batch.length;
-        if (generation == _duplicateGeneration) {
-          _duplicateProgress =
-              candidates.isEmpty ? 1 : processed / candidates.length;
-          notifyListeners();
-        }
+      }
+      if (generation == _duplicateGeneration) {
+        _setDuplicateProgress(0.95);
       }
       final orderedIds =
           candidates.map((asset) => asset.id).toList(growable: false);
-      final groups = groupDuplicateHashes(orderedIds, hashes);
+      final groups = await groupDuplicateHashesAsync(orderedIds, hashes);
       if (generation == _duplicateGeneration) {
         _duplicateGroups = groups;
         _duplicatesDirty = false;
@@ -577,7 +623,8 @@ class AppController extends ChangeNotifier {
     } finally {
       if (generation == _duplicateGeneration) {
         _scanningDuplicates = false;
-        _duplicateProgress = 1;
+        _duplicatesScanned = true;
+        _setDuplicateProgress(1);
         _markQueueDirty();
         notifyListeners();
       }
@@ -741,8 +788,7 @@ class AppController extends ChangeNotifier {
     }
     _markQueueDirty();
     final items = _buildQueue();
-    final restoredIndex =
-        items.indexWhere((item) => item.id == entry.assetId);
+    final restoredIndex = items.indexWhere((item) => item.id == entry.assetId);
     if (restoredIndex >= 0) _index = restoredIndex;
     if (_index >= items.length && items.isNotEmpty) _index = items.length - 1;
     notifyListeners();
@@ -1016,9 +1062,8 @@ class AppController extends ChangeNotifier {
   }) {
     final trimmed = name.trim();
     if (trimmed.isEmpty) return null;
-    final path = linkToGallery
-        ? _uniqueLinkedPath(trimmed, 'Pictures/SweepBox/')
-        : null;
+    final path =
+        linkToGallery ? _uniqueLinkedPath(trimmed, 'Pictures/SweepBox/') : null;
     final album = ManagedAlbum(
       id: _newAlbumId(),
       name: trimmed,
@@ -1036,7 +1081,8 @@ class AppController extends ChangeNotifier {
   ManagedAlbum? importDeviceAlbum(DeviceAlbum device) {
     final path = normalizeRelativePath(device.relativePath);
     if (path.isEmpty) return null;
-    if (_albums.any((album) => album.linkedToGallery && album.normalizedPath == path)) {
+    if (_albums.any(
+        (album) => album.linkedToGallery && album.normalizedPath == path)) {
       return null;
     }
     final album = ManagedAlbum(
@@ -1055,7 +1101,8 @@ class AppController extends ChangeNotifier {
         .where((asset) => asset.albumPath == path)
         .map((asset) => asset.id)
         .toSet();
-    _localMembership.removeWhere((assetId, _) => pathAssetIds.contains(assetId));
+    _localMembership
+        .removeWhere((assetId, _) => pathAssetIds.contains(assetId));
     _markQueueDirty();
     notifyListeners();
     unawaited(_persist());
@@ -1253,6 +1300,7 @@ class AppController extends ChangeNotifier {
   @override
   void dispose() {
     languagePreferenceNotifier.dispose();
+    duplicateProgressNotifier.dispose();
     super.dispose();
   }
 }
