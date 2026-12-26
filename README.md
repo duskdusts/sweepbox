@@ -75,6 +75,8 @@ flutter build apk --release --target-platform android-arm64
 
 输出位于 `build/app/outputs/flutter-apk/app-release.apk`。本项目目前**只构建和分发 arm64-v8a 包**：Gradle 的 `abiFilters` 固定为 `arm64-v8a`。CI 位于 `.github/workflows/android-apk.yml`，推送到 `main` 或手动运行 workflow 会执行 analyze/test 并上传 artifact `sweepbox-arm64-apk`。
 
+打 `v*` tag（例如 `v1.0.3`）会触发 `.github/workflows/release.yml`，自动构建 arm64 APK 并创建同名 GitHub Release，附带 `sweepbox-<version>-arm64-v8a.apk` 和 SHA-256 校验文件。该 workflow 不需要配置签名 secret；未配置 release keystore 时会使用 debug 签名，生成的是测试用 APK。
+
 构建产物（`build/`、`dist/` 和 `*.apk`）不会提交到源码仓库。需要安装包时，请使用 CI artifact 或自行构建；正式发布可把 arm64 APK 作为 GitHub Release 附件。
 
 ### 签名
