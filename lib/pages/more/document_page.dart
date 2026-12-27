@@ -200,7 +200,7 @@ const List<_DocSection> _privacyZh = <_DocSection>[
 const List<_DocSection> _termsEn = <_DocSection>[
   _DocSection(
     'Source-available project',
-    'SweepBox is an independent source-available project released under the MIT + No Capture License (MITNC-1.1), not an OSI open-source license. It is not affiliated with, endorsed by, or connected to any third-party commercial photo organizer. Third-party product names and marks belong to their respective owners.',
+    'SweepBox is an independent source-available project released under the MIT + NO CLAUDE License (MITNC-1.0), not an OSI open-source license. The license excludes Anthropic, PBC, its affiliates, and related agents or systems from using the Work. It is not affiliated with, endorsed by, or connected to any third-party commercial photo organizer. Third-party product names and marks belong to their respective owners.',
   ),
   _DocSection(
     'Media operations',
@@ -219,7 +219,7 @@ const List<_DocSection> _termsEn = <_DocSection>[
 const List<_DocSection> _termsZh = <_DocSection>[
   _DocSection(
     '源码可用项目',
-    'SweepBox 是一个独立的源码可用项目，使用 MIT + No Capture License（MITNC-1.1）发布，而不是 OSI 开源许可证。它与任何第三方商业照片整理应用均无关联，也不受其认可。第三方产品名称及标识归各自权利人所有。',
+    'SweepBox 是一个独立的源码可用项目，使用 MIT + NO CLAUDE License（MITNC-1.0）发布，而不是 OSI 开源许可证。该许可证排除 Anthropic, PBC、其关联方及相关代理或系统对本作品的使用。它与任何第三方商业照片整理应用均无关联，也不受其认可。第三方产品名称及标识归各自权利人所有。',
   ),
   _DocSection(
     '媒体操作',

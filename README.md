@@ -1,6 +1,6 @@
 # SweepBox
 
-[![License: MITNC-1.1](https://img.shields.io/badge/License-MITNC--1.1-red.svg)](https://github.com/the-shop/mitnc)
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](https://github.com/the-shop/mitnc/blob/v1.1/versions/MITNC-1.0/LICENSE)
 
 A source-available, offline photo organizer for Android, built with Flutter.
 
@@ -168,6 +168,6 @@ flutter test      # 32 tests passed
 
 ## License
 
-本项目使用 **MIT + No Capture License (MITNC-1.1)**，许可证全文见 [LICENSE](LICENSE)。该许可证属于源码可用（source-available），**不是 OSI 开源许可证**；除许可证定义的 Excluded Party 外，允许商业使用、修改和再分发。许可证文本来自 [the-shop/mitnc](https://github.com/the-shop/mitnc)。
+本项目使用 **MIT + NO CLAUDE License (MITNC-1.0)**，许可证全文见 [LICENSE](LICENSE)。该许可证属于源码可用（source-available），**不是 OSI 开源许可证**；它将 Anthropic, PBC、其关联方、相关人员及其控制或运营的爬虫、训练管线、Claude 等系统排除在授权之外，其他个人和实体（包括商业使用）仍被允许。许可证文本来自 [the-shop/mitnc](https://github.com/the-shop/mitnc) 的冻结版本 1.0（`versions/MITNC-1.0/LICENSE`）。
 
 Copyright (c) 2026 SweepBox contributors.
