@@ -116,42 +116,47 @@ class _OrganizePageState extends State<OrganizePage> {
   Widget build(BuildContext context) {
     final controller = context.app;
     final l = context.l;
-    final asset = controller.currentAsset;
-    return ColoredBox(
-      color: AppColors.black,
-      child: SafeArea(
-        bottom: false,
-        child: Column(
-          children: <Widget>[
-            _OrganizeHeader(
-              controller: controller,
-              l: l,
-              title: _taskTitle(controller, l),
-              asset: asset,
-              onOpenTaskPicker: () => showTaskPickerSheet(context),
-              onTrash: _openTrash,
-              onUndo: controller.canUndo
-                  ? () => unawaited(controller.undo())
-                  : null,
+    return ValueListenableBuilder<int>(
+      valueListenable: controller.organizeRevisionListenable,
+      builder: (context, revision, _) {
+        final asset = controller.currentAsset;
+        return ColoredBox(
+          color: AppColors.black,
+          child: SafeArea(
+            bottom: false,
+            child: Column(
+              children: <Widget>[
+                _OrganizeHeader(
+                  controller: controller,
+                  l: l,
+                  title: _taskTitle(controller, l),
+                  asset: asset,
+                  onOpenTaskPicker: () => showTaskPickerSheet(context),
+                  onTrash: _openTrash,
+                  onUndo: controller.canUndo
+                      ? () => unawaited(controller.undo())
+                      : null,
+                ),
+                const SizedBox(height: 6),
+                _ProgressLine(progress: controller.organizeProgress),
+                if (controller.limitedAccess)
+                  _LimitedAccessBanner(
+                    onManage: () => unawaited(controller.manageLimitedAccess()),
+                  ),
+                if (controller.hasPendingChanges)
+                  _PendingStrip(
+                    count: controller.pendingChangeCount,
+                    onApply: () => showApplyChangesSheet(context),
+                    onDiscard: () => showDiscardChangesSheet(context),
+                  ),
+                Expanded(
+                  child: _buildBody(context, controller, l),
+                ),
+              ],
             ),
-            const SizedBox(height: 6),
-            _ProgressLine(progress: controller.organizeProgress),
-            if (controller.limitedAccess)
-              _LimitedAccessBanner(
-                onManage: () => unawaited(controller.manageLimitedAccess()),
-              ),
-            if (controller.hasPendingChanges)
-              _PendingStrip(
-                count: controller.pendingChangeCount,
-                onApply: () => showApplyChangesSheet(context),
-                onDiscard: () => showDiscardChangesSheet(context),
-              ),
-            Expanded(
-              child: _buildBody(context, controller, l),
-            ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 

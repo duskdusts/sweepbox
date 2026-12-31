@@ -142,6 +142,45 @@ class DeviceAlbum {
   final GalleryAsset? cover;
 }
 
+/// One month row in the Organize smart-view picker.
+class TaskPickerMonth {
+  const TaskPickerMonth({required this.month, required this.count});
+
+  final DateTime month;
+  final int count;
+}
+
+/// One folder row in the Organize smart-view picker.
+class TaskPickerFolder {
+  const TaskPickerFolder({required this.album, required this.count});
+
+  final DeviceAlbum album;
+  final int count;
+}
+
+/// Cached counts shown when the Organize title sheet is opened.
+class TaskPickerSummary {
+  const TaskPickerSummary({
+    required this.unsortedCount,
+    required this.recentCount,
+    required this.onThisDayCount,
+    required this.screenshotCount,
+    required this.videoCount,
+    required this.longVideoCount,
+    required this.months,
+    required this.folders,
+  });
+
+  final int unsortedCount;
+  final int recentCount;
+  final int onThisDayCount;
+  final int screenshotCount;
+  final int videoCount;
+  final int longVideoCount;
+  final List<TaskPickerMonth> months;
+  final List<TaskPickerFolder> folders;
+}
+
 enum AlbumSort { newest, oldest, name }
 
 extension AlbumSortX on AlbumSort {
@@ -265,6 +304,8 @@ class ApplyResult {
 
   int get totalApplied => moved + deleted;
   bool get nothingApplied => totalApplied == 0;
-  bool get finished => remainingMoves == 0 && remainingDeletes == 0 && !hadError;
-  bool get partial => !nothingApplied && (remainingMoves > 0 || remainingDeletes > 0);
+  bool get finished =>
+      remainingMoves == 0 && remainingDeletes == 0 && !hadError;
+  bool get partial =>
+      !nothingApplied && (remainingMoves > 0 || remainingDeletes > 0);
 }

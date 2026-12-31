@@ -69,7 +69,8 @@ Future<void> showOrganizePhotoActionsSheet(
                 Expanded(
                   child: Text(
                     label,
-                    style: AppText.body.copyWith(color: color ?? AppColors.text),
+                    style:
+                        AppText.body.copyWith(color: color ?? AppColors.text),
                   ),
                 ),
               ],
@@ -112,7 +113,8 @@ Future<void> showOrganizePhotoActionsSheet(
               icon: favorite
                   ? Icons.favorite_rounded
                   : Icons.favorite_border_rounded,
-              label: favorite ? l.tr('actionUnfavorite') : l.tr('actionFavorite'),
+              label:
+                  favorite ? l.tr('actionUnfavorite') : l.tr('actionFavorite'),
               color: favorite ? AppColors.favorite : null,
               onTap: () => closeThen(onFavorite),
             ),
@@ -228,36 +230,7 @@ class _TaskPickerSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.l;
     final controller = context.app;
-    final base = controller.unsortedAssets;
-    final now = DateTime.now();
-    int countWhere(bool Function(GalleryAsset) test) =>
-        base.where(test).length;
-
-    final months = <DateTime, int>{};
-    for (final asset in base) {
-      final month = DateTime(asset.createdAt.year, asset.createdAt.month);
-      months[month] = (months[month] ?? 0) + 1;
-    }
-    final monthList = months.entries.toList()
-      ..sort((a, b) => b.key.compareTo(a.key));
-    final folderCount = <String, int>{};
-    for (final album in controller.unmanagedDeviceAlbums) {
-      final count = base
-          .where((asset) => asset.albumPath == album.relativePath)
-          .length;
-      if (count > 0) folderCount[album.relativePath] = count;
-    }
-    final folders = <DeviceAlbum>[];
-    final seenFolders = <String>{};
-    for (final album in controller.unmanagedDeviceAlbums) {
-      if (folderCount[album.relativePath] == null) continue;
-      if (!seenFolders.add(album.relativePath)) continue;
-      folders.add(album);
-    }
-    folders.sort(
-      (a, b) => (folderCount[b.relativePath] ?? 0)
-          .compareTo(folderCount[a.relativePath] ?? 0),
-    );
+    final summary = controller.taskPickerSummary;
 
     bool selected(OrganizeTask task, {DateTime? month, String? folder}) {
       if (controller.currentTask != task) return false;
@@ -296,9 +269,7 @@ class _TaskPickerSheet extends StatelessWidget {
                 width: 38,
                 height: 38,
                 decoration: BoxDecoration(
-                  color: isSelected
-                      ? AppColors.text
-                      : AppColors.surfaceHigh,
+                  color: isSelected ? AppColors.text : AppColors.surfaceHigh,
                   borderRadius: BorderRadius.circular(13),
                 ),
                 child: Icon(
@@ -312,8 +283,7 @@ class _TaskPickerSheet extends StatelessWidget {
                 child: Text(
                   label,
                   style: AppText.body.copyWith(
-                    fontWeight:
-                        isSelected ? FontWeight.w800 : FontWeight.w500,
+                    fontWeight: isSelected ? FontWeight.w800 : FontWeight.w500,
                   ),
                 ),
               ),
@@ -363,29 +333,21 @@ class _TaskPickerSheet extends StatelessWidget {
                 row(
                   icon: Icons.inbox_rounded,
                   label: l.tr('taskAllUnsorted'),
-                  count: base.length,
+                  count: summary.unsortedCount,
                   isSelected: selected(OrganizeTask.unsorted),
                   onTap: () => choose(OrganizeTask.unsorted),
                 ),
                 row(
                   icon: Icons.schedule_rounded,
                   label: l.tr('taskRecent'),
-                  count: countWhere(
-                    (asset) => !asset.createdAt.isBefore(
-                      now.subtract(const Duration(days: 30)),
-                    ),
-                  ),
+                  count: summary.recentCount,
                   isSelected: selected(OrganizeTask.recent),
                   onTap: () => choose(OrganizeTask.recent),
                 ),
                 row(
                   icon: Icons.history_rounded,
                   label: l.tr('taskOnThisDay'),
-                  count: countWhere(
-                    (asset) =>
-                        asset.createdAt.month == now.month &&
-                        asset.createdAt.day == now.day,
-                  ),
+                  count: summary.onThisDayCount,
                   isSelected: selected(OrganizeTask.onThisDay),
                   onTap: () => choose(OrganizeTask.onThisDay),
                 ),
@@ -393,7 +355,7 @@ class _TaskPickerSheet extends StatelessWidget {
                 row(
                   icon: Icons.screenshot_rounded,
                   label: l.tr('taskScreenshots'),
-                  count: countWhere((asset) => asset.isScreenshot),
+                  count: summary.screenshotCount,
                   isSelected: selected(OrganizeTask.screenshots),
                   onTap: () => choose(OrganizeTask.screenshots),
                 ),
@@ -410,22 +372,19 @@ class _TaskPickerSheet extends StatelessWidget {
                 row(
                   icon: Icons.videocam_rounded,
                   label: l.tr('taskVideos'),
-                  count: countWhere((asset) => asset.isVideo),
+                  count: summary.videoCount,
                   isSelected: selected(OrganizeTask.videos),
                   onTap: () => choose(OrganizeTask.videos),
                 ),
                 row(
                   icon: Icons.movie_filter_rounded,
                   label: l.tr('taskLongVideos'),
-                  count: countWhere(
-                    (asset) =>
-                        asset.isVideo && asset.duration.inSeconds >= 60,
-                  ),
+                  count: summary.longVideoCount,
                   isSelected: selected(OrganizeTask.longVideos),
                   onTap: () => choose(OrganizeTask.longVideos),
                 ),
                 sectionLabel(l.tr('taskByMonth').toUpperCase()),
-                if (monthList.isEmpty)
+                if (summary.months.isEmpty)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(24, 4, 24, 10),
                     child: Text(
@@ -434,39 +393,39 @@ class _TaskPickerSheet extends StatelessWidget {
                     ),
                   )
                 else
-                  for (final entry in monthList)
+                  for (final entry in summary.months)
                     row(
                       icon: Icons.calendar_month_rounded,
-                      label: formatMonthYear(entry.key, zh: l.isChinese),
-                      count: entry.value,
+                      label: formatMonthYear(entry.month, zh: l.isChinese),
+                      count: entry.count,
                       isSelected: selected(
                         OrganizeTask.month,
-                        month: entry.key,
+                        month: entry.month,
                       ),
                       onTap: () {
                         Navigator.of(context).pop();
                         context.app.setTask(
                           OrganizeTask.month,
-                          month: entry.key,
+                          month: entry.month,
                         );
                       },
                     ),
-                if (folders.isNotEmpty) ...<Widget>[
+                if (summary.folders.isNotEmpty) ...<Widget>[
                   sectionLabel(l.tr('taskFolders').toUpperCase()),
-                  for (final folder in folders)
+                  for (final folder in summary.folders)
                     row(
                       icon: Icons.folder_rounded,
-                      label: folder.name,
-                      count: folderCount[folder.relativePath],
+                      label: folder.album.name,
+                      count: folder.count,
                       isSelected: selected(
                         OrganizeTask.folder,
-                        folder: folder.relativePath,
+                        folder: folder.album.relativePath,
                       ),
                       onTap: () {
                         Navigator.of(context).pop();
                         context.app.setTask(
                           OrganizeTask.folder,
-                          folderPath: folder.relativePath,
+                          folderPath: folder.album.relativePath,
                         );
                       },
                     ),

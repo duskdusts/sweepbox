@@ -17,6 +17,18 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   int _index = 0;
+  late final List<Widget> _pages;
+
+  @override
+  void initState() {
+    super.initState();
+    _pages = <Widget>[
+      OrganizePage(onOpenPhotos: () => _setTab(1)),
+      const PhotosPage(),
+      const AlbumsPage(),
+      const MorePage(),
+    ];
+  }
 
   void _setTab(int index) {
     if (index == _index) return;
@@ -30,12 +42,7 @@ class _MainShellState extends State<MainShell> {
       backgroundColor: AppColors.black,
       body: IndexedStack(
         index: _index,
-        children: <Widget>[
-          OrganizePage(onOpenPhotos: () => _setTab(1)),
-          const PhotosPage(),
-          const AlbumsPage(),
-          const MorePage(),
-        ],
+        children: _pages,
       ),
       bottomNavigationBar: _BottomNav(
         index: _index,
@@ -73,10 +80,22 @@ class _BottomNav extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.l;
     final items = <_NavItem>[
-      _NavItem(key: 'nav_organize', icon: Icons.auto_awesome_motion_rounded, label: l.tr('tabOrganize')),
-      _NavItem(key: 'nav_photos', icon: Icons.grid_view_rounded, label: l.tr('tabPhotos')),
-      _NavItem(key: 'nav_albums', icon: Icons.photo_album_rounded, label: l.tr('tabAlbums')),
-      _NavItem(key: 'nav_more', icon: Icons.more_horiz_rounded, label: l.tr('tabMore')),
+      _NavItem(
+          key: 'nav_organize',
+          icon: Icons.auto_awesome_motion_rounded,
+          label: l.tr('tabOrganize')),
+      _NavItem(
+          key: 'nav_photos',
+          icon: Icons.grid_view_rounded,
+          label: l.tr('tabPhotos')),
+      _NavItem(
+          key: 'nav_albums',
+          icon: Icons.photo_album_rounded,
+          label: l.tr('tabAlbums')),
+      _NavItem(
+          key: 'nav_more',
+          icon: Icons.more_horiz_rounded,
+          label: l.tr('tabMore')),
     ];
     return DecoratedBox(
       decoration: const BoxDecoration(

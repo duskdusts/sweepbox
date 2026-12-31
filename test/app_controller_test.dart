@@ -164,6 +164,64 @@ void main() {
     expect(idsOf(controller.queue), <String>['a1', 'a2', 'a4', 'a5']);
   });
 
+  test('task picker summary counts smart views and reuses its snapshot',
+      () async {
+    final gallery = FakeGalleryService(
+      assets: sampleLibrary(),
+      albums: const <DeviceAlbum>[
+        DeviceAlbum(
+          id: 'camera',
+          name: 'Camera',
+          relativePath: 'DCIM/Camera/',
+          count: 2,
+        ),
+        DeviceAlbum(
+          id: 'screens',
+          name: 'Screenshots',
+          relativePath: 'Pictures/Screenshots/',
+          count: 1,
+        ),
+        DeviceAlbum(
+          id: 'onthisday',
+          name: 'OnThisDay',
+          relativePath: 'Pictures/OnThisDay/',
+          count: 1,
+        ),
+      ],
+    );
+    final controller = await buildController(gallery: gallery);
+    final summary = controller.taskPickerSummary;
+    expect(summary.unsortedCount, 4);
+    expect(summary.recentCount, 3);
+    expect(summary.onThisDayCount, 3);
+    expect(summary.screenshotCount, 1);
+    expect(summary.videoCount, 1);
+    expect(summary.longVideoCount, 1);
+    expect(
+      summary.months
+          .map((entry) => '${entry.month.year}-${entry.month.month}')
+          .toList(),
+      <String>['2026-5', '2024-5'],
+    );
+    expect(summary.months.map((entry) => entry.count).toList(), <int>[3, 1]);
+    expect(
+      summary.folders
+          .map((entry) => '${entry.album.name}:${entry.count}')
+          .toList(),
+      <String>['Camera:2', 'OnThisDay:1', 'Screenshots:1'],
+    );
+
+    controller.setTask(OrganizeTask.screenshots);
+    expect(identical(controller.taskPickerSummary, summary), isTrue);
+
+    await controller.favoriteCurrent();
+    final refreshed = controller.taskPickerSummary;
+    expect(identical(refreshed, summary), isFalse);
+    expect(refreshed.unsortedCount, 3);
+    expect(refreshed.screenshotCount, 0);
+    expect(refreshed.recentCount, 2);
+  });
+
   test('importing, renaming and removing a gallery album', () async {
     final gallery = FakeGalleryService(
       assets: <GalleryAsset>[

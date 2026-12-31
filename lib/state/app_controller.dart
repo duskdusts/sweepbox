@@ -47,6 +47,7 @@ class AppController extends ChangeNotifier {
       ValueNotifier<String>('system');
   final ValueNotifier<double> duplicateProgressNotifier =
       ValueNotifier<double>(0);
+  final ValueNotifier<int> _organizeRevisionNotifier = ValueNotifier<int>(0);
 
   List<GalleryAsset> _assets = <GalleryAsset>[];
   Map<String, GalleryAsset> _assetById = <String, GalleryAsset>{};
@@ -58,8 +59,9 @@ class AppController extends ChangeNotifier {
   final List<String> _pendingDeleteIds = <String>[];
   final Set<String> _pendingDeleteSet = <String>{};
   final List<UndoEntry> _undoStack = <UndoEntry>[];
-  final Map<String, int?> _sizeCache = <String, int?>{};
+  final Map<String, Future<int?>> _sizeFutures = <String, Future<int?>>{};
   final Map<String, int> _duplicateHashCache = <String, int>{};
+  TaskPickerSummary? _taskPickerSummary;
 
   OrganizeTask _task = OrganizeTask.unsorted;
   DateTime? _taskMonth;
@@ -147,6 +149,84 @@ class AppController extends ChangeNotifier {
   double get duplicateProgress => _duplicateProgress;
   ValueListenable<double> get duplicateProgressListenable =>
       duplicateProgressNotifier;
+  /// Lightweight notifier for state rendered only by the Organize tab
+  /// (selected task, queue index, duplicate-scan UI).
+  ///
+  /// Keeping these changes off [ChangeNotifier] avoids rebuilding the
+  /// Photos/Albums/More tabs on every swipe or smart-view switch.
+  ValueListenable<int> get organizeRevisionListenable =>
+      _organizeRevisionNotifier;
+  /// Cached smart-view counts for the Organize title sheet.
+  TaskPickerSummary get taskPickerSummary =>
+      _taskPickerSummary ??= _buildTaskPickerSummary();
+
+  TaskPickerSummary _buildTaskPickerSummary() {
+    final base = unsortedAssets;
+    final now = _now();
+    final recentCutoff = now.subtract(_recentWindow);
+    var recentCount = 0;
+    var onThisDayCount = 0;
+    var screenshotCount = 0;
+    var videoCount = 0;
+    var longVideoCount = 0;
+    final monthCounts = <DateTime, int>{};
+    final pathCounts = <String, int>{};
+    for (final asset in base) {
+      if (!asset.createdAt.isBefore(recentCutoff)) recentCount++;
+      if (asset.createdAt.month == now.month &&
+          asset.createdAt.day == now.day) {
+        onThisDayCount++;
+      }
+      if (asset.isScreenshot) screenshotCount++;
+      if (asset.isVideo) {
+        videoCount++;
+        if (asset.duration.inSeconds >= _longVideoSeconds) longVideoCount++;
+      }
+      final month = DateTime(asset.createdAt.year, asset.createdAt.month);
+      monthCounts[month] = (monthCounts[month] ?? 0) + 1;
+      final path = asset.albumPath;
+      if (path.isNotEmpty) {
+        pathCounts[path] = (pathCounts[path] ?? 0) + 1;
+      }
+    }
+
+    final months = monthCounts.entries
+        .map(
+          (entry) => TaskPickerMonth(
+            month: entry.key,
+            count: entry.value,
+          ),
+        )
+        .toList(growable: false)
+      ..sort((a, b) => b.month.compareTo(a.month));
+
+    final managedPaths = _linkedPaths();
+    final seenPaths = <String>{};
+    final folders = <TaskPickerFolder>[];
+    for (final album in _deviceAlbums) {
+      final path = album.relativePath;
+      if (managedPaths.contains(path) || !seenPaths.add(path)) continue;
+      final count = pathCounts[path] ?? 0;
+      if (count == 0) continue;
+      folders.add(TaskPickerFolder(album: album, count: count));
+    }
+    folders.sort((a, b) {
+      final byCount = b.count.compareTo(a.count);
+      if (byCount != 0) return byCount;
+      return a.album.name.toLowerCase().compareTo(b.album.name.toLowerCase());
+    });
+
+    return TaskPickerSummary(
+      unsortedCount: base.length,
+      recentCount: recentCount,
+      onThisDayCount: onThisDayCount,
+      screenshotCount: screenshotCount,
+      videoCount: videoCount,
+      longVideoCount: longVideoCount,
+      months: months,
+      folders: folders,
+    );
+  }
 
   int get currentIndex {
     final length = queue.length;
@@ -286,11 +366,14 @@ class AppController extends ChangeNotifier {
     return result;
   }
 
-  Future<int?> fileSizeFor(GalleryAsset asset) async {
-    if (_sizeCache.containsKey(asset.id)) return _sizeCache[asset.id];
-    final size = await gallery.fileSize(asset);
-    _sizeCache[asset.id] = size;
-    return size;
+  Future<int?> fileSizeFor(GalleryAsset asset) {
+    return _sizeFutures.putIfAbsent(asset.id, () async {
+      try {
+        return await gallery.fileSize(asset);
+      } catch (_) {
+        return null;
+      }
+    });
   }
 
   ImageProvider imageProvider(
@@ -414,7 +497,7 @@ class AppController extends ChangeNotifier {
     _pendingDeleteIds.clear();
     _pendingDeleteSet.clear();
     _undoStack.clear();
-    _sizeCache.clear();
+    _sizeFutures.clear();
     _duplicateGroups = <List<String>>[];
     _duplicatesDirty = true;
     _duplicatesScanned = false;
@@ -482,7 +565,7 @@ class AppController extends ChangeNotifier {
         album.coverAssetId = null;
       }
     }
-    _sizeCache.removeWhere((id, _) => !assetIds.contains(id));
+    _sizeFutures.removeWhere((id, _) => !assetIds.contains(id));
     _duplicateHashCache.removeWhere((id, _) => !assetIds.contains(id));
     _markQueueDirty();
   }
@@ -497,8 +580,8 @@ class AppController extends ChangeNotifier {
     _taskFolderPath =
         task == OrganizeTask.folder ? normalizeRelativePath(folderPath) : null;
     _index = 0;
-    _markQueueDirty();
-    notifyListeners();
+    _markQueueDirty(invalidateTaskSummary: false);
+    _organizeRevisionNotifier.value++;
     if (task == OrganizeTask.duplicates &&
         (_duplicatesDirty || !_duplicatesScanned)) {
       unawaited(_scanDuplicates());
@@ -509,14 +592,14 @@ class AppController extends ChangeNotifier {
     final items = queue;
     if (items.length <= 1) return;
     _index = (_index + 1) % items.length;
-    notifyListeners();
+    _organizeRevisionNotifier.value++;
   }
 
   void previousPhoto() {
     final items = queue;
     if (items.length <= 1) return;
     _index = (_index - 1 + items.length) % items.length;
-    notifyListeners();
+    _organizeRevisionNotifier.value++;
   }
 
   /// Jump to a known asset, for example when restoring it with Undo.
@@ -525,7 +608,7 @@ class AppController extends ChangeNotifier {
     final index = items.indexWhere((asset) => asset.id == assetId);
     if (index >= 0) {
       _index = index;
-      notifyListeners();
+      _organizeRevisionNotifier.value++;
     }
   }
 
@@ -540,8 +623,8 @@ class AppController extends ChangeNotifier {
     _scanningDuplicates = true;
     _duplicateGroups = <List<String>>[];
     _setDuplicateProgress(0);
-    _markQueueDirty();
-    notifyListeners();
+    _markQueueDirty(invalidateTaskSummary: false);
+    _organizeRevisionNotifier.value++;
 
     // Video thumbnail extraction is much slower and has its own smart view;
     // this task is specifically for similar photos.
@@ -625,8 +708,8 @@ class AppController extends ChangeNotifier {
         _scanningDuplicates = false;
         _duplicatesScanned = true;
         _setDuplicateProgress(1);
-        _markQueueDirty();
-        notifyListeners();
+        _markQueueDirty(invalidateTaskSummary: false);
+        _organizeRevisionNotifier.value++;
       }
     }
   }
@@ -635,10 +718,11 @@ class AppController extends ChangeNotifier {
   // Queue construction
   // ---------------------------------------------------------------------------
 
-  void _markQueueDirty() {
+  void _markQueueDirty({bool invalidateTaskSummary = true}) {
     _queueDirty = true;
     _cachedQueue = null;
     _cachedUnsorted = null;
+    if (invalidateTaskSummary) _taskPickerSummary = null;
   }
 
   void _ensureQueueBuilt() {
@@ -848,7 +932,7 @@ class AppController extends ChangeNotifier {
     _localFavoriteIds.removeAll(deletedSet);
     _localMembership.removeWhere((id, _) => deletedSet.contains(id));
     _undoStack.removeWhere((entry) => deletedSet.contains(entry.assetId));
-    _sizeCache.removeWhere((id, _) => deletedSet.contains(id));
+    _sizeFutures.removeWhere((id, _) => deletedSet.contains(id));
     _markQueueDirty();
     notifyListeners();
     await loadLibrary();
@@ -1301,6 +1385,7 @@ class AppController extends ChangeNotifier {
   void dispose() {
     languagePreferenceNotifier.dispose();
     duplicateProgressNotifier.dispose();
+    _organizeRevisionNotifier.dispose();
     super.dispose();
   }
 }

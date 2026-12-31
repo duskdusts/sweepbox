@@ -415,4 +415,46 @@ void main() {
     await tester.pump(const Duration(milliseconds: 420));
     expect(find.text('Organizer Reminders'), findsOneWidget);
   });
+
+  testWidgets('the top title switches smart views through the task picker',
+      (tester) async {
+    _usePhoneViewport(tester);
+    final gallery = FakeGalleryService(assets: sampleLibrary());
+    final controller = await buildController(gallery: gallery);
+    await _pumpApp(tester, controller);
+    await tester.pumpAndSettle();
+
+    expect(find.text('UNSORTED'), findsOneWidget);
+    expect(controller.currentAsset?.id, 'a1');
+
+    await tester.tap(find.text('UNSORTED'));
+    await tester.pumpAndSettle();
+    expect(find.text('Screenshots'), findsOneWidget);
+    await tester.tap(find.text('Screenshots'));
+    await tester.pumpAndSettle();
+
+    expect(controller.currentTask, OrganizeTask.screenshots);
+    expect(controller.currentAsset?.id, 'a2');
+    expect(find.text('SCREENSHOTS'), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('a2')), findsOneWidget);
+  });
+
+  testWidgets('swiping left moves to the next card', (tester) async {
+    _usePhoneViewport(tester);
+    final gallery = FakeGalleryService(assets: sampleLibrary());
+    final controller = await buildController(gallery: gallery);
+    await _pumpApp(tester, controller);
+    await tester.pumpAndSettle();
+
+    expect(controller.currentAsset?.id, 'a1');
+    await tester.drag(
+      find.byType(OrganizePhotoCard),
+      const Offset(-240, 0),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 320));
+    await tester.pumpAndSettle();
+    expect(controller.currentAsset?.id, 'a2');
+    expect(find.byKey(const ValueKey<String>('a2')), findsOneWidget);
+  });
 }
