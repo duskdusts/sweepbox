@@ -378,53 +378,57 @@ class _MoveToAlbumSheet extends StatelessWidget {
           trailing: const SheetCloseButton(),
         ),
         Flexible(
-          child: ListView(
+          child: ListView.builder(
             shrinkWrap: true,
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-            children: <Widget>[
-              InkWell(
-                onTap: () => Navigator.of(context)
-                    .pop<String>(kCreateNewAlbumSentinel),
-                borderRadius: BorderRadius.circular(18),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 14,
+            itemCount: 1 + (albums.isEmpty ? 0 : 1) + albums.length,
+            itemBuilder: (context, index) {
+              if (index == 0) {
+                return InkWell(
+                  onTap: () => Navigator.of(context)
+                      .pop<String>(kCreateNewAlbumSentinel),
+                  borderRadius: BorderRadius.circular(18),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 14,
+                    ),
+                    child: Row(
+                      children: <Widget>[
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: AppColors.surfaceHigh,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: AppColors.border),
+                          ),
+                          child: const Icon(
+                            Icons.add_rounded,
+                            color: AppColors.text,
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Text(
+                          l.tr('newAlbumDots'),
+                          style: AppText.body.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  child: Row(
-                    children: <Widget>[
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: AppColors.surfaceHigh,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: AppColors.border),
-                        ),
-                        child: const Icon(
-                          Icons.add_rounded,
-                          color: AppColors.text,
-                        ),
-                      ),
-                      const SizedBox(width: 14),
-                      Text(
-                        l.tr('newAlbumDots'),
-                        style: AppText.body.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              if (albums.isNotEmpty)
-                const Padding(
+                );
+              }
+              if (albums.isNotEmpty && index == 1) {
+                return const Padding(
                   padding: EdgeInsets.symmetric(vertical: 4),
                   child: SectionDivider(),
-                ),
-              for (final album in albums)
-                _ManagedAlbumMoveRow(album: album),
-            ],
+                );
+              }
+              final albumIndex = index - (albums.isEmpty ? 1 : 2);
+              return _ManagedAlbumMoveRow(album: albums[albumIndex]);
+            },
           ),
         ),
       ],
@@ -575,8 +579,7 @@ class _RenameAlbumDialogState extends State<_RenameAlbumDialog> {
     final ok = await context.app.renameAlbum(
       widget.album.id,
       name,
-      renameInGallery:
-          widget.album.linkedToGallery && _renameInGallery,
+      renameInGallery: widget.album.linkedToGallery && _renameInGallery,
     );
     if (!mounted) return;
     if (ok) {

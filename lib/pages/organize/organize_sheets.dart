@@ -317,6 +317,130 @@ class _TaskPickerSheet extends StatelessWidget {
       context.app.setTask(task);
     }
 
+    final items = <Widget Function()>[];
+    items.add(
+      () => row(
+        icon: Icons.inbox_rounded,
+        label: l.tr('taskAllUnsorted'),
+        count: summary.unsortedCount,
+        isSelected: selected(OrganizeTask.unsorted),
+        onTap: () => choose(OrganizeTask.unsorted),
+      ),
+    );
+    items.add(
+      () => row(
+        icon: Icons.schedule_rounded,
+        label: l.tr('taskRecent'),
+        count: summary.recentCount,
+        isSelected: selected(OrganizeTask.recent),
+        onTap: () => choose(OrganizeTask.recent),
+      ),
+    );
+    items.add(
+      () => row(
+        icon: Icons.history_rounded,
+        label: l.tr('taskOnThisDay'),
+        count: summary.onThisDayCount,
+        isSelected: selected(OrganizeTask.onThisDay),
+        onTap: () => choose(OrganizeTask.onThisDay),
+      ),
+    );
+    items.add(() => sectionLabel(l.tr('taskScreenshots').toUpperCase()));
+    items.add(
+      () => row(
+        icon: Icons.screenshot_rounded,
+        label: l.tr('taskScreenshots'),
+        count: summary.screenshotCount,
+        isSelected: selected(OrganizeTask.screenshots),
+        onTap: () => choose(OrganizeTask.screenshots),
+      ),
+    );
+    items.add(
+      () => row(
+        icon: Icons.copy_all_rounded,
+        label: l.tr('taskDuplicates'),
+        count: null,
+        isSelected: selected(OrganizeTask.duplicates),
+        onTap: () => choose(OrganizeTask.duplicates),
+        trailingLabel:
+            controller.scanningDuplicates ? l.tr('organizeScanTitle') : null,
+      ),
+    );
+    items.add(
+      () => row(
+        icon: Icons.videocam_rounded,
+        label: l.tr('taskVideos'),
+        count: summary.videoCount,
+        isSelected: selected(OrganizeTask.videos),
+        onTap: () => choose(OrganizeTask.videos),
+      ),
+    );
+    items.add(
+      () => row(
+        icon: Icons.movie_filter_rounded,
+        label: l.tr('taskLongVideos'),
+        count: summary.longVideoCount,
+        isSelected: selected(OrganizeTask.longVideos),
+        onTap: () => choose(OrganizeTask.longVideos),
+      ),
+    );
+    items.add(() => sectionLabel(l.tr('taskByMonth').toUpperCase()));
+    if (summary.months.isEmpty) {
+      items.add(
+        () => Padding(
+          padding: const EdgeInsets.fromLTRB(24, 4, 24, 10),
+          child: Text(
+            l.tr('taskNoMonths'),
+            style: AppText.bodyMuted,
+          ),
+        ),
+      );
+    } else {
+      for (final entry in summary.months) {
+        items.add(
+          () => row(
+            icon: Icons.calendar_month_rounded,
+            label: formatMonthYear(entry.month, zh: l.isChinese),
+            count: entry.count,
+            isSelected: selected(
+              OrganizeTask.month,
+              month: entry.month,
+            ),
+            onTap: () {
+              Navigator.of(context).pop();
+              context.app.setTask(
+                OrganizeTask.month,
+                month: entry.month,
+              );
+            },
+          ),
+        );
+      }
+    }
+    if (summary.folders.isNotEmpty) {
+      items.add(() => sectionLabel(l.tr('taskFolders').toUpperCase()));
+      for (final folder in summary.folders) {
+        items.add(
+          () => row(
+            icon: Icons.folder_rounded,
+            label: folder.album.name,
+            count: folder.count,
+            isSelected: selected(
+              OrganizeTask.folder,
+              folder: folder.album.relativePath,
+            ),
+            onTap: () {
+              Navigator.of(context).pop();
+              context.app.setTask(
+                OrganizeTask.folder,
+                folderPath: folder.album.relativePath,
+              );
+            },
+          ),
+        );
+      }
+    }
+
     return FractionallySizedBox(
       heightFactor: 0.86,
       child: Column(
@@ -327,110 +451,10 @@ class _TaskPickerSheet extends StatelessWidget {
             trailing: const SheetCloseButton(),
           ),
           Expanded(
-            child: ListView(
+            child: ListView.builder(
               padding: const EdgeInsets.only(bottom: 20),
-              children: <Widget>[
-                row(
-                  icon: Icons.inbox_rounded,
-                  label: l.tr('taskAllUnsorted'),
-                  count: summary.unsortedCount,
-                  isSelected: selected(OrganizeTask.unsorted),
-                  onTap: () => choose(OrganizeTask.unsorted),
-                ),
-                row(
-                  icon: Icons.schedule_rounded,
-                  label: l.tr('taskRecent'),
-                  count: summary.recentCount,
-                  isSelected: selected(OrganizeTask.recent),
-                  onTap: () => choose(OrganizeTask.recent),
-                ),
-                row(
-                  icon: Icons.history_rounded,
-                  label: l.tr('taskOnThisDay'),
-                  count: summary.onThisDayCount,
-                  isSelected: selected(OrganizeTask.onThisDay),
-                  onTap: () => choose(OrganizeTask.onThisDay),
-                ),
-                sectionLabel(l.tr('taskScreenshots').toUpperCase()),
-                row(
-                  icon: Icons.screenshot_rounded,
-                  label: l.tr('taskScreenshots'),
-                  count: summary.screenshotCount,
-                  isSelected: selected(OrganizeTask.screenshots),
-                  onTap: () => choose(OrganizeTask.screenshots),
-                ),
-                row(
-                  icon: Icons.copy_all_rounded,
-                  label: l.tr('taskDuplicates'),
-                  count: null,
-                  isSelected: selected(OrganizeTask.duplicates),
-                  onTap: () => choose(OrganizeTask.duplicates),
-                  trailingLabel: controller.scanningDuplicates
-                      ? l.tr('organizeScanTitle')
-                      : null,
-                ),
-                row(
-                  icon: Icons.videocam_rounded,
-                  label: l.tr('taskVideos'),
-                  count: summary.videoCount,
-                  isSelected: selected(OrganizeTask.videos),
-                  onTap: () => choose(OrganizeTask.videos),
-                ),
-                row(
-                  icon: Icons.movie_filter_rounded,
-                  label: l.tr('taskLongVideos'),
-                  count: summary.longVideoCount,
-                  isSelected: selected(OrganizeTask.longVideos),
-                  onTap: () => choose(OrganizeTask.longVideos),
-                ),
-                sectionLabel(l.tr('taskByMonth').toUpperCase()),
-                if (summary.months.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 4, 24, 10),
-                    child: Text(
-                      l.tr('taskNoMonths'),
-                      style: AppText.bodyMuted,
-                    ),
-                  )
-                else
-                  for (final entry in summary.months)
-                    row(
-                      icon: Icons.calendar_month_rounded,
-                      label: formatMonthYear(entry.month, zh: l.isChinese),
-                      count: entry.count,
-                      isSelected: selected(
-                        OrganizeTask.month,
-                        month: entry.month,
-                      ),
-                      onTap: () {
-                        Navigator.of(context).pop();
-                        context.app.setTask(
-                          OrganizeTask.month,
-                          month: entry.month,
-                        );
-                      },
-                    ),
-                if (summary.folders.isNotEmpty) ...<Widget>[
-                  sectionLabel(l.tr('taskFolders').toUpperCase()),
-                  for (final folder in summary.folders)
-                    row(
-                      icon: Icons.folder_rounded,
-                      label: folder.album.name,
-                      count: folder.count,
-                      isSelected: selected(
-                        OrganizeTask.folder,
-                        folder: folder.album.relativePath,
-                      ),
-                      onTap: () {
-                        Navigator.of(context).pop();
-                        context.app.setTask(
-                          OrganizeTask.folder,
-                          folderPath: folder.album.relativePath,
-                        );
-                      },
-                    ),
-                ],
-              ],
+              itemCount: items.length,
+              itemBuilder: (context, index) => items[index](),
             ),
           ),
         ],

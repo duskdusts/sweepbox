@@ -320,6 +320,29 @@ void main() {
     expect(controller.assetById('a1')!.relativePath, 'DCIM/Camera/');
   });
 
+  test('album membership cache follows moves and sort changes', () async {
+    final gallery = FakeGalleryService(assets: sampleLibrary());
+    final controller = await buildController(gallery: gallery);
+    final album = controller.createAlbum(
+      name: 'Cached',
+      linkToGallery: false,
+    )!;
+
+    await controller.moveCurrentToAlbum(album.id);
+    await controller.moveCurrentToAlbum(album.id);
+    expect(controller.assetsInAlbumCount(album.id), 2);
+    expect(idsOf(controller.assetsForAlbum(album.id)), <String>['a1', 'a2']);
+    expect(controller.albumCover(album)?.id, 'a1');
+
+    await controller.setAlbumSort(album.id, AlbumSort.oldest);
+    expect(idsOf(controller.assetsForAlbum(album.id)), <String>['a2', 'a1']);
+    expect(controller.albumCover(album)?.id, 'a2');
+
+    await controller.setAlbumSort(album.id, AlbumSort.newest);
+    expect(idsOf(controller.assetsForAlbum(album.id)), <String>['a1', 'a2']);
+    expect(controller.albumCover(album)?.id, 'a1');
+  });
+
   test('local reset forgets SweepBox metadata only', () async {
     final gallery = FakeGalleryService(assets: sampleLibrary());
     final controller = await buildController(gallery: gallery);

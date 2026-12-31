@@ -135,7 +135,7 @@ android/app/src/main/kotlin/com/mixproject/sweepbox/MainActivity.kt
 
 ```bash
 flutter analyze   # 无问题
-flutter test      # 35 tests passed
+flutter test      # 36 tests passed
 ```
 
 测试覆盖：
@@ -143,6 +143,7 @@ flutter test      # 35 tests passed
 - 队列过滤、待处理移动/删除、撤销、Discard、Apply 成功与失败路径；
 - 智能视图（按月份、文件夹、截图、视频、长视频、往年今日、最近）与顶部标题的缓存统计/切换；
 - 相册导入、重命名（含真实文件夹移动）、移除、虚拟相册、本地重置；
+- 相册成员、封面与数量缓存随移动/排序正确失效；
 - 状态持久化与重启恢复；
 - 权限状态：部分访问权限展开后重载、从后台返回时权限升级并刷新、媒体库加载失败后重试；
 - 重复照片：只扫描图片、批量哈希与缓存复用、空结果不会重复触发扫描；

@@ -62,6 +62,9 @@ class AppController extends ChangeNotifier {
   final Map<String, Future<int?>> _sizeFutures = <String, Future<int?>>{};
   final Map<String, int> _duplicateHashCache = <String, int>{};
   TaskPickerSummary? _taskPickerSummary;
+  Set<String>? _albumIdsCache;
+  Map<String, String>? _linkedAlbumPathCache;
+  Map<String, List<GalleryAsset>>? _albumMembersCache;
 
   OrganizeTask _task = OrganizeTask.unsorted;
   DateTime? _taskMonth;
@@ -149,6 +152,7 @@ class AppController extends ChangeNotifier {
   double get duplicateProgress => _duplicateProgress;
   ValueListenable<double> get duplicateProgressListenable =>
       duplicateProgressNotifier;
+
   /// Lightweight notifier for state rendered only by the Organize tab
   /// (selected task, queue index, duplicate-scan UI).
   ///
@@ -156,6 +160,7 @@ class AppController extends ChangeNotifier {
   /// Photos/Albums/More tabs on every swipe or smart-view switch.
   ValueListenable<int> get organizeRevisionListenable =>
       _organizeRevisionNotifier;
+
   /// Cached smart-view counts for the Organize title sheet.
   TaskPickerSummary get taskPickerSummary =>
       _taskPickerSummary ??= _buildTaskPickerSummary();
@@ -284,34 +289,77 @@ class AppController extends ChangeNotifier {
     return null;
   }
 
-  int assetsInAlbumCount(String albumId) {
-    var count = 0;
-    for (final asset in _assets) {
-      if (albumIdOfAsset(asset) == albumId) count++;
+  void _ensureAlbumCaches() {
+    if (_albumIdsCache != null && _linkedAlbumPathCache != null) return;
+    final ids = <String>{};
+    final linkedPaths = <String, String>{};
+    for (final album in _albums) {
+      ids.add(album.id);
+      if (!album.linkedToGallery) continue;
+      final path = album.normalizedPath;
+      if (path == null || path.isEmpty) continue;
+      linkedPaths.putIfAbsent(path, () => album.id);
     }
-    return count;
+    _albumIdsCache = ids;
+    _linkedAlbumPathCache = linkedPaths;
+  }
+
+  void _ensureAlbumMembersCache() {
+    _ensureAlbumCaches();
+    if (_albumMembersCache != null) return;
+    final grouped = <String, List<GalleryAsset>>{};
+    for (final asset in _assets) {
+      final albumId = albumIdOfAsset(asset);
+      if (albumId == null) continue;
+      grouped.putIfAbsent(albumId, () => <GalleryAsset>[]).add(asset);
+    }
+    final result = <String, List<GalleryAsset>>{};
+    for (final album in _albums) {
+      final members = grouped[album.id];
+      if (members == null || members.isEmpty) {
+        result[album.id] = const <GalleryAsset>[];
+        continue;
+      }
+      final sorted = List<GalleryAsset>.from(members);
+      switch (album.sort) {
+        case AlbumSort.newest:
+          sorted.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        case AlbumSort.oldest:
+          sorted.sort((a, b) => a.createdAt.compareTo(b.createdAt));
+        case AlbumSort.name:
+          sorted.sort((a, b) {
+            final byName = a.displayTitle
+                .toLowerCase()
+                .compareTo(b.displayTitle.toLowerCase());
+            if (byName != 0) return byName;
+            return b.createdAt.compareTo(a.createdAt);
+          });
+      }
+      result[album.id] = sorted;
+    }
+    _albumMembersCache = result;
+  }
+
+  void _invalidateAlbumCaches() {
+    _albumIdsCache = null;
+    _linkedAlbumPathCache = null;
+    _albumMembersCache = null;
+  }
+
+  int assetsInAlbumCount(String albumId) {
+    final album = albumById(albumId);
+    if (album == null) return 0;
+    _ensureAlbumMembersCache();
+    return _albumMembersCache![albumId]?.length ?? 0;
   }
 
   List<GalleryAsset> assetsForAlbum(String albumId) {
     final album = albumById(albumId);
     if (album == null) return const <GalleryAsset>[];
-    final result =
-        _assets.where((asset) => albumIdOfAsset(asset) == albumId).toList();
-    switch (album.sort) {
-      case AlbumSort.newest:
-        result.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-      case AlbumSort.oldest:
-        result.sort((a, b) => a.createdAt.compareTo(b.createdAt));
-      case AlbumSort.name:
-        result.sort((a, b) {
-          final byName = a.displayTitle
-              .toLowerCase()
-              .compareTo(b.displayTitle.toLowerCase());
-          if (byName != 0) return byName;
-          return b.createdAt.compareTo(a.createdAt);
-        });
-    }
-    return result;
+    _ensureAlbumMembersCache();
+    final members = _albumMembersCache![albumId];
+    if (members == null || members.isEmpty) return const <GalleryAsset>[];
+    return List<GalleryAsset>.from(members);
   }
 
   GalleryAsset? albumCover(ManagedAlbum album) {
@@ -320,8 +368,9 @@ class AppController extends ChangeNotifier {
       final asset = _assetById[explicit];
       if (asset != null && albumIdOfAsset(asset) == album.id) return asset;
     }
-    final members = assetsForAlbum(album.id);
-    return members.isEmpty ? null : members.first;
+    _ensureAlbumMembersCache();
+    final members = _albumMembersCache![album.id];
+    return members == null || members.isEmpty ? null : members.first;
   }
 
   int assetsInPathCount(String relativePath) {
@@ -345,19 +394,18 @@ class AppController extends ChangeNotifier {
   /// Pending moves win over committed state so the UI updates immediately
   /// while the real gallery move waits for "Apply Changes".
   String? albumIdOfAsset(GalleryAsset asset) {
+    _ensureAlbumCaches();
     final pending = _pendingMoves[asset.id];
-    if (pending != null && albumById(pending) != null) return pending;
-    final local = _localMembership[asset.id];
-    if (local != null && albumById(local) != null) return local;
-    final path = asset.albumPath;
-    if (path.isNotEmpty) {
-      for (final album in _albums) {
-        if (album.linkedToGallery && album.normalizedPath == path) {
-          return album.id;
-        }
-      }
+    if (pending != null && (_albumIdsCache?.contains(pending) ?? false)) {
+      return pending;
     }
-    return null;
+    final local = _localMembership[asset.id];
+    if (local != null && (_albumIdsCache?.contains(local) ?? false)) {
+      return local;
+    }
+    final path = asset.albumPath;
+    if (path.isEmpty) return null;
+    return _linkedAlbumPathCache?[path];
   }
 
   List<GalleryAsset> timelineAssets() {
@@ -580,7 +628,10 @@ class AppController extends ChangeNotifier {
     _taskFolderPath =
         task == OrganizeTask.folder ? normalizeRelativePath(folderPath) : null;
     _index = 0;
-    _markQueueDirty(invalidateTaskSummary: false);
+    _markQueueDirty(
+      invalidateTaskSummary: false,
+      invalidateAlbumCaches: false,
+    );
     _organizeRevisionNotifier.value++;
     if (task == OrganizeTask.duplicates &&
         (_duplicatesDirty || !_duplicatesScanned)) {
@@ -623,7 +674,10 @@ class AppController extends ChangeNotifier {
     _scanningDuplicates = true;
     _duplicateGroups = <List<String>>[];
     _setDuplicateProgress(0);
-    _markQueueDirty(invalidateTaskSummary: false);
+    _markQueueDirty(
+      invalidateTaskSummary: false,
+      invalidateAlbumCaches: false,
+    );
     _organizeRevisionNotifier.value++;
 
     // Video thumbnail extraction is much slower and has its own smart view;
@@ -708,7 +762,10 @@ class AppController extends ChangeNotifier {
         _scanningDuplicates = false;
         _duplicatesScanned = true;
         _setDuplicateProgress(1);
-        _markQueueDirty(invalidateTaskSummary: false);
+        _markQueueDirty(
+          invalidateTaskSummary: false,
+          invalidateAlbumCaches: false,
+        );
         _organizeRevisionNotifier.value++;
       }
     }
@@ -718,11 +775,15 @@ class AppController extends ChangeNotifier {
   // Queue construction
   // ---------------------------------------------------------------------------
 
-  void _markQueueDirty({bool invalidateTaskSummary = true}) {
+  void _markQueueDirty({
+    bool invalidateTaskSummary = true,
+    bool invalidateAlbumCaches = true,
+  }) {
     _queueDirty = true;
     _cachedQueue = null;
     _cachedUnsorted = null;
     if (invalidateTaskSummary) _taskPickerSummary = null;
+    if (invalidateAlbumCaches) _invalidateAlbumCaches();
   }
 
   void _ensureQueueBuilt() {
@@ -1276,6 +1337,7 @@ class AppController extends ChangeNotifier {
     final album = albumById(albumId);
     if (album == null) return;
     album.sort = sort;
+    _albumMembersCache = null;
     notifyListeners();
     await _persist();
   }
