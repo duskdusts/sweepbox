@@ -9,7 +9,10 @@ import 'album_detail_page.dart';
 import 'album_dialogs.dart';
 
 class AlbumsPage extends StatefulWidget {
-  const AlbumsPage({super.key});
+  const AlbumsPage({super.key, this.onOpenFolder});
+
+  /// Opens a system album folder directly in the Organize swipe view.
+  final ValueChanged<String>? onOpenFolder;
 
   @override
   State<AlbumsPage> createState() => _AlbumsPageState();
@@ -235,8 +238,17 @@ class _AlbumsPageState extends State<AlbumsPage> {
         itemBuilder: (context, index) {
           final album = albums[index];
           return _DeviceAlbumRow(
+            key: ValueKey<String>('device_album_${album.relativePath}'),
             album: album,
-            onTap: () => _importAlbum(preselectId: album.id),
+            onTap: () {
+              final openFolder = widget.onOpenFolder;
+              if (openFolder != null) {
+                openFolder(album.relativePath);
+              } else {
+                _importAlbum(preselectId: album.id);
+              }
+            },
+            onImport: () => _importAlbum(preselectId: album.id),
           );
         },
       ),
@@ -372,10 +384,16 @@ class _ManagedAlbumRow extends StatelessWidget {
 }
 
 class _DeviceAlbumRow extends StatelessWidget {
-  const _DeviceAlbumRow({required this.album, required this.onTap});
+  const _DeviceAlbumRow({
+    super.key,
+    required this.album,
+    required this.onTap,
+    required this.onImport,
+  });
 
   final DeviceAlbum album;
   final VoidCallback onTap;
+  final VoidCallback onImport;
 
   @override
   Widget build(BuildContext context) {
@@ -406,20 +424,25 @@ class _DeviceAlbumRow extends StatelessWidget {
               style: AppText.caption.copyWith(color: AppColors.muted),
             ),
             const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-              decoration: BoxDecoration(
-                color: AppColors.surfaceHigh,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: AppColors.border),
-              ),
-              child: Text(
-                l.tr('importButton'),
-                style: const TextStyle(
-                  fontSize: 9.5,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.7,
-                  color: AppColors.text,
+            InkWell(
+              key: ValueKey<String>('import_device_album_${album.id}'),
+              onTap: onImport,
+              borderRadius: BorderRadius.circular(10),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceHigh,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Text(
+                  l.tr('importButton'),
+                  style: const TextStyle(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.7,
+                    color: AppColors.text,
+                  ),
                 ),
               ),
             ),

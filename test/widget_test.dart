@@ -265,6 +265,50 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
   });
 
+  testWidgets('an unorganized album opens its folder in the swipe organizer',
+      (tester) async {
+    _usePhoneViewport(tester);
+    final gallery = FakeGalleryService(
+      assets: <GalleryAsset>[
+        sampleAsset('t1', title: 'T1.jpg', relativePath: 'DCIM/Trips/'),
+        sampleAsset(
+          't2',
+          title: 'T2.jpg',
+          relativePath: 'DCIM/Trips/',
+          createdAt: testNow.subtract(const Duration(hours: 20)),
+        ),
+        sampleAsset('c1', title: 'C1.jpg', relativePath: 'DCIM/Camera/'),
+      ],
+      albums: const <DeviceAlbum>[
+        DeviceAlbum(
+          id: 'b-trips',
+          name: 'Trips',
+          relativePath: 'DCIM/Trips/',
+          count: 2,
+        ),
+      ],
+    );
+    final controller = await buildController(gallery: gallery);
+    await _pumpApp(tester, controller);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey<String>('nav_albums')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('UNORGANIZED'));
+    await tester.pumpAndSettle();
+    expect(find.text('Trips'), findsOneWidget);
+
+    await tester.tap(
+      find.byKey(const ValueKey<String>('device_album_DCIM/Trips/')),
+    );
+    await tester.pumpAndSettle();
+    expect(controller.currentTask, OrganizeTask.folder);
+    expect(controller.taskFolderPath, 'DCIM/Trips/');
+    expect(controller.currentAsset?.id, 't1');
+    expect(find.text('Trips'), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('t1')), findsOneWidget);
+  });
+
   testWidgets('an existing gallery album can be imported and opened',
       (tester) async {
     _usePhoneViewport(tester);
@@ -298,7 +342,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Trips'), findsOneWidget);
 
-    await tester.tap(find.text('Trips'));
+    await tester.tap(
+      find.byKey(const ValueKey<String>('import_device_album_b-trips')),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Import Existing Album...'), findsOneWidget);
     await tester.tap(find.text('IMPORT').last);

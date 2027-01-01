@@ -16,7 +16,7 @@ SweepBox 是一个源码可用（source-available）的离线 Android 照片整�
 | 组织流程 | 待处理移动/删除统计、Apply / Discard、撤销栈、完成页、空队列、系统确认流程、结束后应用更改 |
 | 智能视图 | 所有未分类、最近 30 天、往年今日、截图、重复照片、视频、长视频、按月、文件夹 |
 | 重复照片 | 设备端 dHash 感知哈希扫描未分类图片；哈希按批次在后台 isolate 计算并缓存，分组也在独立 isolate 中完成，相似照片相邻排列，可逐张保留/收藏/删除 |
-| 相册 | 新建相册（可仅存在于 SweepBox 或同时写入系统相册）、导入已有相册、重命名、移除、置顶、排序、空相册 |
+| 相册 | 新建相册（可仅存在于 SweepBox 或同时写入系统相册）、导入已有相册、重命名、移除、置顶、排序、空相册；Albums → Unorganized 中点击系统相册可直接进入该文件夹的滑动整理视图，行尾 IMPORT 保留导入操作 |
 | 相册与系统相册 | 通过 Android MediaStore 移动原文件；新建相册写入 `Pictures/SweepBox/`；移动按目标相册分组触发系统写入授权，删除由系统确认 |
 | 回收站 | 标记待删除、逐张/全部恢复、永久删除（每次都会先弹出确认）、删除结果提示 |
 | 照片浏览 | Timeline 按月份分组、Favorites 收藏视图、四列网格、下拉刷新 |
@@ -135,7 +135,7 @@ android/app/src/main/kotlin/com/mixproject/sweepbox/MainActivity.kt
 
 ```bash
 flutter analyze   # 无问题
-flutter test      # 36 tests passed
+flutter test      # 37 tests passed
 ```
 
 测试覆盖：
@@ -149,7 +149,7 @@ flutter test      # 36 tests passed
 - 重复照片：只扫描图片、批量哈希与缓存复用、空结果不会重复触发扫描；
 - 原生 MediaStore 记录转换为照片/视频资产、相对路径分组与排序；
 - dHash 分组；
-- Widget 级：完整引导流程、部分访问权限引导停留与继续、相册分类并 Apply、上滑回收站、左滑切换照片、顶部标题切换智能视图、Photos → 全屏查看器 → 收藏、More → Premium 演示、Albums 新建相册、中文界面切换、回收站永久删除确认、导入并打开既有相册、部分访问提示与「管理」、媒体库错误与重试。
+- Widget 级：完整引导流程、部分访问权限引导停留与继续、相册分类并 Apply、上滑回收站、左滑切换照片、顶部标题切换智能视图、Photos → 全屏查看器 → 收藏、More → Premium 演示、Albums 新建相册、从未整理相册直接进入文件夹整理、中文界面切换、回收站永久删除确认、导入并打开既有相册、部分访问提示与「管理」、媒体库错误与重试。
 
 ## 隐私
 

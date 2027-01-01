@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/app_theme.dart';
 import '../core/l10n.dart';
+import '../models.dart';
 import '../widgets/app_scope.dart';
 import 'albums/albums_page.dart';
 import 'more/more_page.dart';
@@ -25,9 +26,17 @@ class _MainShellState extends State<MainShell> {
     _pages = <Widget>[
       OrganizePage(onOpenPhotos: () => _setTab(1)),
       const PhotosPage(),
-      const AlbumsPage(),
+      AlbumsPage(onOpenFolder: _openFolderInOrganizer),
       const MorePage(),
     ];
+  }
+
+  void _openFolderInOrganizer(String relativePath) {
+    context.app.setTask(
+      OrganizeTask.folder,
+      folderPath: relativePath,
+    );
+    _setTab(0);
   }
 
   void _setTab(int index) {
